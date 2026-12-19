@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0] - 2026-12-19
+
+### Changed: migration from 0.0.x
+
+- Automatic HTTP retries now default to `GET`, `HEAD` and `OPTIONS`. Other methods, including `POST`, `PATCH`, `PUT` and `DELETE`, get a single attempt unless `retryUnsafeMethods: true` is explicitly set. Enable it only for replayable bodies and endpoints that can safely deduplicate the operation. Streams are never replayed.
+- GitHub installation examples pin the release tag; the tag workflow checks the package version, lockfile, changelog and packed public entry before npm publication.
+
+### Fixed
+
+- Include original TypeScript in the published JS source map for debugging.
+- Honor caller cancellation during fetch and backoff. The per-attempt timeout ends at response headers; cancellation does not trigger a retry.
+- Make once listeners safe under nested or simultaneous dispatch.
+- Prevent invalidated async cache loads from repopulating entries and report actual read hits and misses.
+
 ## [0.0.6] - 2026-08-19
 
 ### Changed

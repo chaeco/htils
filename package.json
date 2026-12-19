@@ -1,6 +1,6 @@
 {
   "name": "@chaeco/htils",
-  "version": "0.0.6",
+  "version": "0.1.0",
   "description": "一个轻量级的 TypeScript 工具库，提供常用的字符串、数组、对象、文件等工具函数",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -12,14 +12,19 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "rm -rf dist && rollup -c rollup.config.mjs",
     "dev": "rollup -c rollup.config.mjs -w",
     "test": "vitest",
     "test:ui": "vitest --ui",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "check:release": "node scripts/check-release.mjs",
+    "check:package": "node scripts/check-package.mjs"
   },
   "keywords": [
     "utils",

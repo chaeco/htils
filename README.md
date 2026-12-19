@@ -1,10 +1,12 @@
 # htils - 真实项目工具库
 
-[![NPM Version](https://img.shields.io/badge/version-0.0.5-blue.svg)](https://github.com/chaeco/htils)
+[![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/chaeco/htils)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Environment](https://img.shields.io/badge/Environment-Isomorphic-brightgreen.svg)](https://github.com/chaeco/htils)
 [![Vitest](https://img.shields.io/badge/Tested%20with-Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
+
+[English](./README.en.md) · [版本记录](./CHANGELOG.md)
 
 > 一个轻量级的 TypeScript 工具库。
 
@@ -22,11 +24,13 @@
 
 ```bash
 # 从 GitHub 安装（推荐）
-npm install github:chaeco/htils
+npm install github:chaeco/htils#v0.1.0
 
 # 或使用 SSH
-npm install git+ssh://git@github.com:chaeco/htils.git
+npm install git+ssh://git@github.com/chaeco/htils.git#v0.1.0
 ```
+
+**从 0.0.x 升级：** `POST`、`PATCH`、`PUT`、`DELETE` 默认只发送一次。需要重试写操作时，先确认服务端可以安全去重，再显式开启 `retryUnsafeMethods`。流式请求体即使开启也不会重发。详见 [HTTP 请求](#http-请求)。
 
 ## 🚀 快速开始
 
@@ -352,6 +356,8 @@ console.log('LCP:', metrics.lcp) // Largest Contentful Paint
 
 ### HTTP 请求
 
+请求会尊重传入的 `AbortSignal`；主动取消不会被重试，包括重试间的等待时间。超时针对单次请求直到收到响应头。默认仅重试 `GET`、`HEAD`、`OPTIONS` 的网络错误、超时、429 与 5xx。其他方法必须显式指定 `retryUnsafeMethods: true`，并由调用方保证幂等性（例如服务端支持幂等键）。流式请求体不会被重放。
+
 - API 请求封装
 - 请求重试和超时控制
 - 错误处理
@@ -566,6 +572,19 @@ const incrementalId = new id.IncrementalId()
 console.log(incrementalId.next()) // 00001
 console.log(incrementalId.next()) // 00002
 ```
+
+## 开发与发布核对
+
+```sh
+npm ci
+npm run type-check
+npm test -- --run
+npm run build
+npm run check:release
+npm run check:package
+```
+
+`check:package` 实际打包并从临时消费者导入 CommonJS 与 ESM 入口，不访问外部 HTTP 服务。发布标签的格式为 `vX.Y.Z`；标签工作流会核对锁文件、版本记录、包入口，再尝试发布到 npm。
 
 ## 📝 许可证
 

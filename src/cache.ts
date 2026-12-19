@@ -19,6 +19,10 @@ class Cache<T = any> {
   private ttl: number | null
   private maxSize: number | null
   private onEvict?: (key: string, value: T) => void
+  private pending = new Map<string, Promise<T>>()
+  private generation = 0
+  private hits = 0
+  private misses = 0
   private accessOrder: string[] = [] // LRU 追踪
 
   constructor(options: CacheOptions<T> = {}) {
@@ -32,6 +36,7 @@ class Cache<T = any> {
    * @example cache.set('user:1', userData)
    */
   set(key: string, value: T, ttl?: number): void {
+    this.pending.delete(key)
     // 检查是否需要驱逐
     if (this.maxSize && this.cache.size >= this.maxSize && !this.cache.has(key)) {
       this.evictLRU()
@@ -52,21 +57,20 @@ class Cache<T = any> {
    * @example const data = cache.get('user:1')
    */
   get(key: string): T | null {
+    const entry = this.lookup(key)
+    return entry ? entry.value : null
+  }
+
+  private lookup(key: string, track = true): CacheEntry<T> | undefined {
     const entry = this.cache.get(key)
-
-    if (!entry) {
-      return null
+    if (!entry || (entry.ttl != null && Date.now() - entry.timestamp >= entry.ttl)) {
+      if (entry) this.delete(key)
+      if (track) this.misses++
+      return undefined
     }
-
-    // 检查 TTL
-    if (entry.ttl && Date.now() - entry.timestamp > entry.ttl) {
-      this.delete(key)
-      return null
-    }
-
-    // 更新访问顺序
+    if (track) this.hits++
     this.updateAccessOrder(key)
-    return entry.value
+    return entry
   }
 
   /**
@@ -74,7 +78,7 @@ class Cache<T = any> {
    * @example if (cache.has('user:1')) { ... }
    */
   has(key: string): boolean {
-    return this.get(key) !== null
+    return this.lookup(key, false) !== undefined
   }
 
   /**
@@ -82,11 +86,12 @@ class Cache<T = any> {
    * @example cache.delete('user:1')
    */
   delete(key: string): boolean {
+    this.pending.delete(key)
     const entry = this.cache.get(key)
     if (entry) {
-      this.onEvict?.(key, entry.value)
       this.cache.delete(key)
       this.accessOrder = this.accessOrder.filter(k => k !== key)
+      this.onEvict?.(key, entry.value)
       return true
     }
     return false
@@ -97,11 +102,14 @@ class Cache<T = any> {
    * @example cache.clear()
    */
   clear(): void {
-    this.cache.forEach((entry, key) => {
+    const previous = this.cache
+    this.cache = new Map()
+    this.pending.clear()
+    this.generation++
+    this.accessOrder = []
+    previous.forEach((entry, key) => {
       this.onEvict?.(key, entry.value)
     })
-    this.cache.clear()
-    this.accessOrder = []
   }
 
   /**
@@ -141,21 +149,32 @@ class Cache<T = any> {
    * @example cache.getOrSet('user:1', () => fetchUser(1))
    */
   getOrSet(key: string, factory: () => T | Promise<T>): T | Promise<T> {
-    const cached = this.get(key)
-    if (cached !== null) {
-      return cached
-    }
+    const cached = this.lookup(key)
+    if (cached) return cached.value
 
+    const inFlight = this.pending.get(key)
+    if (inFlight) return inFlight
+
+    const generation = this.generation
     const result = factory()
+    if (generation !== this.generation) return result
     if (result instanceof Promise) {
-      return result.then(value => {
-        this.set(key, value)
-        return value
-      })
-    } else {
-      this.set(key, result)
-      return result
+      const pending = result.then(
+        value => {
+          // clear / delete / set may already have invalidated this result.
+          if (this.pending.get(key) === pending) this.set(key, value)
+          return value
+        },
+        error => {
+          if (this.pending.get(key) === pending) this.pending.delete(key)
+          throw error
+        }
+      )
+      this.pending.set(key, pending)
+      return pending
     }
+    this.set(key, result)
+    return result
   }
 
   /**
@@ -188,7 +207,7 @@ class Cache<T = any> {
     const keysToDelete: string[] = []
 
     this.cache.forEach((entry, key) => {
-      if (entry.ttl && Date.now() - entry.timestamp > entry.ttl) {
+      if (entry.ttl != null && Date.now() - entry.timestamp >= entry.ttl) {
         keysToDelete.push(key)
       }
     })
@@ -217,8 +236,8 @@ class Cache<T = any> {
       size: this.cache.size,
       maxSize: this.maxSize,
       defaultTtl: this.ttl,
-      hits: 0, // 需要实现计数
-      misses: 0,
+      hits: this.hits,
+      misses: this.misses,
     }
   }
 

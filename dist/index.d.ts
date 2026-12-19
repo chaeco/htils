@@ -711,6 +711,7 @@ interface RetryOptions {
     maxRetries?: number;
     delay?: number;
     backoff?: boolean;
+    retryUnsafeMethods?: boolean;
     onRetry?: (attempt: number, error: Error) => void;
 }
 interface TimeoutOptions {
@@ -734,15 +735,9 @@ interface ResponseInterceptor {
 interface ErrorInterceptor {
     (error: Error): Error | Promise<Error>;
 }
-/**
- * 带重试的 fetch
- * @example await fetchWithRetry('https://api.example.com/data')
- */
+/** 默认仅重试只读方法的网络错误、超时、429 和 5xx。 */
 declare function fetchWithRetry(url: string, options?: RequestOptions & RetryOptions): Promise<Response>;
-/**
- * 带超时的 fetch
- * @example await fetchWithTimeout('https://api.example.com/data', { timeout: 5000 })
- */
+/** 超时和外部取消共同控制 fetch；返回响应头后清理本次超时。 */
 declare function fetchWithTimeout(url: string, options?: RequestOptions): Promise<Response>;
 /**
  * 查询参数序列化
@@ -800,23 +795,23 @@ declare class HttpClient {
     /**
      * GET 请求
      */
-    get<T = any>(url: string, options?: RequestOptions): Promise<T>;
+    get<T = any>(url: string, options?: RequestOptions & RetryOptions): Promise<T>;
     /**
      * POST 请求
      */
-    post<T = any>(url: string, data?: any, options?: RequestOptions): Promise<T>;
+    post<T = any>(url: string, data?: any, options?: RequestOptions & RetryOptions): Promise<T>;
     /**
      * PUT 请求
      */
-    put<T = any>(url: string, data?: any, options?: RequestOptions): Promise<T>;
+    put<T = any>(url: string, data?: any, options?: RequestOptions & RetryOptions): Promise<T>;
     /**
      * PATCH 请求
      */
-    patch<T = any>(url: string, data?: any, options?: RequestOptions): Promise<T>;
+    patch<T = any>(url: string, data?: any, options?: RequestOptions & RetryOptions): Promise<T>;
     /**
      * DELETE 请求
      */
-    delete<T = any>(url: string, options?: RequestOptions): Promise<T>;
+    delete<T = any>(url: string, options?: RequestOptions & RetryOptions): Promise<T>;
     /**
      * 通用请求方法
      */
@@ -2293,6 +2288,10 @@ declare class Cache<T = any> {
     private ttl;
     private maxSize;
     private onEvict?;
+    private pending;
+    private generation;
+    private hits;
+    private misses;
     private accessOrder;
     constructor(options?: CacheOptions<T>);
     /**
@@ -2305,6 +2304,7 @@ declare class Cache<T = any> {
      * @example const data = cache.get('user:1')
      */
     get(key: string): T | null;
+    private lookup;
     /**
      * 判断缓存是否存在
      * @example if (cache.has('user:1')) { ... }

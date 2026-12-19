@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { EventBus } from '../eventBus'
 
 describe('eventBus - 事件总线', () => {
@@ -78,6 +78,35 @@ describe('eventBus - 事件总线', () => {
     unsubscribe()
     bus.emit('test')
     expect(callCount).toBe(1)
+  })
+
+  it('detaches once listeners before reentrant emission and before failures', () => {
+    const bus = new EventBus()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      let calls = 0
+      bus.once('event', () => {
+        calls++
+        if (calls === 1) bus.emit('event')
+        throw new Error('fixture')
+      })
+      bus.emit('event')
+      bus.emit('event')
+      expect(calls).toBe(1)
+      expect(bus.listenerCount('event')).toBe(0)
+      expect(consoleError).toHaveBeenCalledTimes(1)
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
+  it('ignores stale once wrappers in simultaneous async emission snapshots', async () => {
+    const bus = new EventBus()
+    const calls = vi.fn()
+    bus.on('event', () => Promise.resolve())
+    bus.once('event', calls)
+    await Promise.all([bus.asyncEmit('event'), bus.asyncEmit('event')])
+    expect(calls).toHaveBeenCalledTimes(1)
   })
 })
 

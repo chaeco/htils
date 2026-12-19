@@ -67,4 +67,33 @@ describe('cache - 缓存工具', () => {
     expect(values).toContain('value1')
     expect(values).toContain('value2')
   })
+
+  it('clear invalidates pending loads without disturbing the next generation', async () => {
+    const cache = new Cache<string>()
+    let finishOld: (value: string) => void = () => {}
+    const old = cache.getOrSet('key', () => new Promise(resolve => { finishOld = resolve }))
+    const skipped = () => { throw new Error('same generation should reuse the in-flight work') }
+    expect(cache.getOrSet('key', skipped)).toBe(old)
+    cache.clear()
+
+    await expect(cache.getOrSet('key', () => Promise.resolve('new'))).resolves.toBe('new')
+    finishOld('stale')
+    await expect(old).resolves.toBe('stale')
+    expect(cache.get('key')).toBe('new')
+  })
+
+  it('a rejected load does not poison later attempts', async () => {
+    const cache = new Cache<string>()
+    await expect(cache.getOrSet('key', () => Promise.reject(new Error('fixture')))).rejects.toThrow('fixture')
+    expect(cache.getOrSet('key', () => 'retry')).toBe('retry')
+  })
+
+  it('counts cache reads consistently, including cached null', () => {
+    const cache = new Cache<string | null>()
+    cache.set('nullable', null)
+    expect(cache.get('unavailable')).toBeNull()
+    expect(cache.has('nullable')).toBe(true)
+    expect(cache.getOrSet('nullable', () => { throw new Error('cached null is a hit') })).toBeNull()
+    expect(cache.getStats()).toMatchObject({ hits: 1, misses: 1 })
+  })
 })

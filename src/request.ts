@@ -6,6 +6,7 @@ interface RetryOptions {
   maxRetries?: number // 最大重试次数，默认为 3
   delay?: number // 重试延迟时间（毫秒），默认为 1000
   backoff?: boolean // 是否使用指数退避，默认为 true
+  retryUnsafeMethods?: boolean // 显式允许重试非只读请求；调用者须确保幂等和请求体可重放
   onRetry?: (attempt: number, error: Error) => void // 重试时的回调
 }
 
@@ -35,94 +36,100 @@ interface ErrorInterceptor {
   (error: Error): Error | Promise<Error>
 }
 
-/**
- * 延迟执行（用于重试等待）
- */
-function delay(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
+/** 检查上游取消，保留调用者给出的原因。 */
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('The request was aborted', 'AbortError')
+  }
 }
 
-/**
- * 计算退避延迟时间
- * @example getBackoffDelay(2, 1000) => 4000
- */
-function getBackoffDelay(attempt: number, baseDelay: number): number {
-  return baseDelay * Math.pow(2, attempt - 1)
+/** 退避期间也接受取消，并在完成或取消后清理监听。 */
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  throwIfAborted(signal)
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+      reject(signal?.reason ?? new DOMException('The request was aborted', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }
 
-/**
- * 带重试的 fetch
- * @example await fetchWithRetry('https://api.example.com/data')
- */
+const readOnlyMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/** 流只能读取一次；即使显式开启重试也不重复发送。 */
+function isReplayableBody(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return true
+  return !('getReader' in body || Symbol.asyncIterator in body)
+}
+
+/** 默认仅重试只读方法的网络错误、超时、429 和 5xx。 */
 async function fetchWithRetry(
   url: string,
   options: RequestOptions & RetryOptions = {}
 ): Promise<Response> {
-  const { maxRetries = 3, delay: delayTime = 1000, backoff = true, onRetry, timeout = 30000, ...fetchOptions } = options
+  const {
+    maxRetries = 3,
+    delay: delayTime = 1000,
+    backoff = true,
+    retryUnsafeMethods = false,
+    onRetry,
+    ...fetchOptions
+  } = options
+  const method = (fetchOptions.method ?? 'GET').toUpperCase()
+  const canRetry = (readOnlyMethods.has(method) || retryUnsafeMethods) && isReplayableBody(fetchOptions.body)
+  const attempts = canRetry && Number.isFinite(maxRetries) ? Math.max(0, Math.floor(maxRetries)) : 0
+  const signal = fetchOptions.signal
 
-  let lastError: Error | null = null
-
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  for (let attempt = 0; ; attempt++) {
+    throwIfAborted(signal)
+    let error: Error | undefined
+    let response: Response | undefined
     try {
-      const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), timeout)
-
-      const response = await fetch(url, {
-        ...fetchOptions,
-        signal: controller.signal,
-      })
-
-      clearTimeout(timeoutId)
-
-      // 重试 5xx 错误或 429（Too Many Requests）
-      if (response.ok || (response.status !== 500 && response.status !== 429 && response.status < 500)) {
-        return response
-      }
-
-      if (attempt < maxRetries) {
-        lastError = new Error(`HTTP ${response.status}`)
-        const waitTime = backoff ? getBackoffDelay(attempt + 1, delayTime) : delayTime
-        onRetry?.(attempt + 1, lastError)
-        await delay(waitTime)
-      } else {
-        return response
-      }
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error))
-
-      if (attempt < maxRetries) {
-        const waitTime = backoff ? getBackoffDelay(attempt + 1, delayTime) : delayTime
-        onRetry?.(attempt + 1, lastError)
-        await delay(waitTime)
-      } else {
-        throw lastError
-      }
+      response = await fetchWithTimeout(url, fetchOptions)
+    } catch (cause) {
+      throwIfAborted(signal)
+      if (attempt >= attempts) throw cause
+      error = cause instanceof Error ? cause : new Error(String(cause))
     }
+    if (response) {
+      throwIfAborted(signal)
+      const retryable = response.status === 429 || (response.status >= 500 && response.status <= 599)
+      if (!retryable || attempt >= attempts) return response
+      error = new Error(`HTTP ${response.status}`)
+      // 不再使用该响应体时释放传输资源，取消失败不影响下一次尝试。
+      void response.body?.cancel().catch(() => {})
+    }
+    const waitTime = backoff ? delayTime * Math.pow(2, attempt) : delayTime
+    if (error) onRetry?.(attempt + 1, error)
+    await delay(waitTime, signal)
   }
-
-  throw lastError || new Error('Unknown error')
 }
 
-/**
- * 带超时的 fetch
- * @example await fetchWithTimeout('https://api.example.com/data', { timeout: 5000 })
- */
+/** 超时和外部取消共同控制 fetch；返回响应头后清理本次超时。 */
 async function fetchWithTimeout(url: string, options: RequestOptions = {}): Promise<Response> {
-  const { timeout = 30000, ...fetchOptions } = options
+  const { timeout = 30000, signal, ...fetchOptions } = options
+  throwIfAborted(signal)
 
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), timeout)
+  const timeoutId = setTimeout(() => controller.abort(new DOMException('The request timed out', 'TimeoutError')), timeout)
+  const combine = typeof AbortSignal.any === 'function'
+  const onAbort = () => controller.abort(signal?.reason)
+  const requestSignal = signal && combine ? AbortSignal.any([signal, controller.signal]) : controller.signal
+  if (!combine) signal?.addEventListener('abort', onAbort, { once: true })
 
   try {
-    const response = await fetch(url, {
-      ...fetchOptions,
-      signal: controller.signal,
-    })
-    clearTimeout(timeoutId)
+    const response = await fetch(url, { ...fetchOptions, signal: requestSignal })
+    throwIfAborted(requestSignal)
     return response
-  } catch (error) {
+  } finally {
     clearTimeout(timeoutId)
-    throw error
+    if (!combine) signal?.removeEventListener('abort', onAbort)
   }
 }
 
@@ -253,14 +260,14 @@ class HttpClient {
   /**
    * GET 请求
    */
-  async get<T = any>(url: string, options: RequestOptions = {}): Promise<T> {
+  async get<T = any>(url: string, options: RequestOptions & RetryOptions = {}): Promise<T> {
     return this.request<T>(url, { ...options, method: 'GET' })
   }
 
   /**
    * POST 请求
    */
-  async post<T = any>(url: string, data?: any, options: RequestOptions = {}): Promise<T> {
+  async post<T = any>(url: string, data?: any, options: RequestOptions & RetryOptions = {}): Promise<T> {
     return this.request<T>(url, {
       ...options,
       method: 'POST',
@@ -275,7 +282,7 @@ class HttpClient {
   /**
    * PUT 请求
    */
-  async put<T = any>(url: string, data?: any, options: RequestOptions = {}): Promise<T> {
+  async put<T = any>(url: string, data?: any, options: RequestOptions & RetryOptions = {}): Promise<T> {
     return this.request<T>(url, {
       ...options,
       method: 'PUT',
@@ -290,7 +297,7 @@ class HttpClient {
   /**
    * PATCH 请求
    */
-  async patch<T = any>(url: string, data?: any, options: RequestOptions = {}): Promise<T> {
+  async patch<T = any>(url: string, data?: any, options: RequestOptions & RetryOptions = {}): Promise<T> {
     return this.request<T>(url, {
       ...options,
       method: 'PATCH',
@@ -305,7 +312,7 @@ class HttpClient {
   /**
    * DELETE 请求
    */
-  async delete<T = any>(url: string, options: RequestOptions = {}): Promise<T> {
+  async delete<T = any>(url: string, options: RequestOptions & RetryOptions = {}): Promise<T> {
     return this.request<T>(url, { ...options, method: 'DELETE' })
   }
 

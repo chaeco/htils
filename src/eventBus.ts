@@ -27,9 +27,12 @@ class EventBus {
    * @example bus.once('user:logout', (user) => console.log(user))
    */
   once(event: string, callback: EventCallback): () => void {
+    let called = false
     const wrapper = (...args: any[]) => {
-      callback(...args)
+      if (called) return
+      called = true
       this.off(event, wrapper)
+      return callback(...args)
     }
 
     if (!this.onceEvents.has(event)) {
