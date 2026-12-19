@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="TypeScript tools for application data, HTTP requests, cache, events and browser APIs." />
+  <meta name="theme-color" content="#102821" />
+  <title>htils — TypeScript utilities by Chaeco</title>
+  <link rel="canonical" href="https://chaeco.github.io/htils/en/" />
+  <link rel="alternate" hreflang="zh-CN" href="https://chaeco.github.io/htils/" />
+  <link rel="alternate" hreflang="en" href="https://chaeco.github.io/htils/en/" />
+  <link rel="icon" href="../mark.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="nav">
+    <div class="nav__inner">
+      <a class="brand" href="#top" aria-label="Chaeco htils">
+        <span class="brand__mark" aria-hidden="true">H</span>
+        <span class="brand__org">Chaeco /</span><span class="brand__name">htils</span>
+      </a>
+      <nav class="nav__links" aria-label="Page navigation">
+        <a href="#why">Overview</a>
+        <a href="#modules">Modules</a>
+        <a href="#demo">Examples</a>
+        <a href="#install">Install</a>
+      </nav>
+      <div class="nav__tools">
+        <a href="https://github.com/chaeco/htils/blob/main/README.en.md">Docs</a>
+        <a href="https://github.com/chaeco/htils">GitHub</a>
+        <a href="../" class="nav__lang" hreflang="zh-CN" lang="zh-CN" aria-label="简体中文版">中文</a>
+        <button type="button" data-theme-toggle hidden>Light</button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero__inner">
+        <div class="hero__copy">
+          <p class="eyebrow">CHAECO UTILITIES / TYPESCRIPT</p>
+          <h1 class="hero__title">
+            <span class="line">Shape the data.</span>
+            <span class="line accent">Make the request.</span>
+          </h1>
+          <p class="hero__lead">Normalize API fields, set retry boundaries, and add caching or events where they belong. Use each helper independently.</p>
+          <div class="hero__actions">
+            <a href="#install" class="btn btn--solid">Install htils ↓</a>
+            <a href="#demo" class="btn btn--ghost">View examples</a>
+          </div>
+        </div>
+        <figure class="terminal" aria-labelledby="terminal-title">
+          <figcaption class="terminal__bar" id="terminal-title">
+            <span class="terminal__title">01 / Key conversion</span>
+            <span class="trace-meta">scformat</span>
+          </figcaption>
+          <div class="terminal__body">
+            <pre class="terminal__code" id="terminalCode"><code>import { scformat } from <span class="tok-str">'@chaeco/htils'</span>
+
+const user = scformat.snakeDataToCamel({
+  user_id: 7,
+  display_name: <span class="tok-str">'Lin'</span>,
+})</code></pre>
+            <div class="terminal__output">
+              <div class="terminal__row tok-comment">Application fields</div>
+              <pre class="trace-output mono"><code>{ userId: 7, displayName: <span class="tok-str">'Lin'</span> }</code></pre>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </section>
+    <section class="facts" aria-label="Compatibility overview">
+      <div class="facts__inner">
+        <div class="fact"><span class="fact__value">CJS</span><span class="fact__label">Published bundle</span></div>
+        <div class="fact"><span class="fact__value">ESM</span><span class="fact__label">Named imports in Node</span></div>
+        <div class="fact"><span class="fact__value">.d.ts</span><span class="fact__label">Bundled declarations</span></div>
+        <div class="fact"><span class="fact__value">MIT</span><span class="fact__label">License</span></div>
+      </div>
+    </section>
+    <section class="why section" id="why">
+      <div class="section__head"><p class="eyebrow">01 / Overview</p><h2 class="section__title">From incoming data to the interface</h2><p class="section__sub">Choose the public exports you need. Being able to import a browser helper does not give Node.js the browser APIs it needs.</p></div>
+      <div class="why__grid">
+        <article class="card"><p class="eyebrow">01 · DATA</p><h3 class="card__title">Shape incoming data</h3><p class="card__body">Convert keys and shape arrays or objects before passing API data into your application.</p></article>
+        <article class="card"><p class="eyebrow">02 · HTTP</p><h3 class="card__title">Control each retry</h3><p class="card__body">Use AbortSignal for requests and backoff. Writes make one attempt by default.</p></article>
+        <article class="card"><p class="eyebrow">03 · STATE</p><h3 class="card__title">Keep local state bounded</h3><p class="card__body">TTL/LRU caching and unsubscribe functions make lifetimes explicit.</p></article>
+      </div>
+    </section>
+    <section class="section" id="modules">
+      <div class="section__head"><p class="eyebrow">02 / Modules</p><h2 class="section__title">Find a helper by task</h2><p class="section__sub">Public APIs grouped by purpose. Import them from @chaeco/htils.</p></div>
+      <dl class="module-list">
+        <div><dt>Data shaping</dt><dd><code>scformat</code> <code>string</code> <code>array</code> <code>object</code> <code>number</code> <code>date</code> <code>type</code> <code>validate</code> <code>format</code> <code>tree</code><p>Convert object keys, work with collections, and validate or format values.</p></dd></div>
+        <div><dt>HTTP and async</dt><dd><code>request</code> <code>url</code> <code>promise</code> <code>debounceThrottle</code><p>Wrap Fetch, query parameters, concurrency, retries and deferred calls.</p></dd></div>
+        <div><dt>Cache, events and storage</dt><dd><code>Cache</code> <code>EventBus</code> <code>eventBus</code> <code>Storage</code> <code>getLocalStorage</code> <code>getSessionStorage</code><p>Use TTL/LRU caching, event dispatch and storage; Node.js storage is in-memory.</p></dd></div>
+        <div><dt>Browser and files</dt><dd><code>dom</code> <code>cookie</code> <code>TokenManager</code> <code>form</code> <code>FormValidator</code> <code>formRules</code> <code>device</code> <code>clipboard</code> <code>fileHandler</code> <code>file</code><p>Call DOM, cookie, clipboard and browser file operations only where those APIs exist. file is for paths.</p></dd></div>
+        <div><dt>Diagnostics and utilities</dt><dd><code>Logger</code> <code>logger</code> <code>performance_</code> <code>PerformanceMonitor</code> <code>FPSMonitor</code> <code>crypto</code> <code>sensitive</code> <code>id</code> <code>IncrementalId</code> <code>Snowflake</code> <code>createSnowflake</code><p>Logging, browser performance, encoding compatibility, display masking and IDs. Masking is not access control.</p></dd></div>
+      </dl>
+    </section>
+    <section class="demo section" id="demo">
+      <div class="section__head"><p class="eyebrow">03 / Examples</p><h2 class="section__title">Five examples you can copy</h2><p class="section__sub">Examples never advance on their own or send network requests. Replace /api/items with your own endpoint.</p></div>
+      <div class="demo__tabs" data-tabs aria-label="Choose an example" hidden>
+        <button class="demo__tab is-active" id="select-data" data-tab="data" type="button" role="tab" tabindex="0" aria-selected="true" aria-controls="tab-data">Data shaping</button>
+        <button class="demo__tab" id="select-request" data-tab="request" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-request">HTTP requests</button>
+        <button class="demo__tab" id="select-tree" data-tab="tree" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-tree">Tree data</button>
+        <button class="demo__tab" id="select-cache" data-tab="cache" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-cache">LRU cache</button>
+        <button class="demo__tab" id="select-event" data-tab="event" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="tab-event">Event bus</button>
+      </div>
+      <div class="demo__panel is-active" id="tab-data" data-panel="data" role="region" aria-label="Data shaping">
+        <h3 class="example-label">Data shaping</h3>
+        <pre class="demo__code"><code>import { scformat, array } from <span class="tok-str">'@chaeco/htils'</span>
+
+const rows = scformat.snakeDataToCamel([
+  { user_id: 7, display_name: <span class="tok-str">'Lin'</span> },
+  { user_id: 9, display_name: <span class="tok-str">'Wei'</span> },
+])
+
+const byId = array.groupBy(rows, <span class="tok-str">'userId'</span>)</code></pre>
+      </div>
+      <div class="demo__panel is-active" id="tab-request" data-panel="request" role="region" aria-label="HTTP requests">
+        <h3 class="example-label">HTTP requests</h3>
+        <pre class="demo__code"><code>import { request } from <span class="tok-str">'@chaeco/htils'</span>
+
+const controller = new AbortController()
+const response = await request.fetchWithRetry(
+  <span class="tok-str">'/api/items'</span>,
+  { signal: controller.signal, maxRetries: 2 },
+)
+if (!response.ok) throw new Error(`HTTP ${response.status}`)
+const items = await response.json()</code></pre>
+      </div>
+      <div class="demo__panel is-active" id="tab-tree" data-panel="tree" role="region" aria-label="Tree data">
+        <h3 class="example-label">Tree data</h3>
+        <pre class="demo__code"><code>import { tree } from <span class="tok-str">'@chaeco/htils'</span>
+
+const nodes = tree.listToTree([
+  { id: 1, parentId: null, name: <span class="tok-str">'root'</span> },
+  { id: 2, parentId: 1, name: <span class="tok-str">'leaf'</span> },
+])
+
+const path = tree.findPath(nodes, (node) =&gt; node.id === 2)</code></pre>
+      </div>
+      <div class="demo__panel is-active" id="tab-cache" data-panel="cache" role="region" aria-label="LRU cache">
+        <h3 class="example-label">LRU cache</h3>
+        <pre class="demo__code"><code>import { Cache } from <span class="tok-str">'@chaeco/htils'</span>
+
+const cache = new Cache({ ttl: 60_000, maxSize: 100 })
+cache.set(<span class="tok-str">'item:7'</span>, { label: <span class="tok-str">'Notebook'</span> })
+const item = cache.get(<span class="tok-str">'item:7'</span>)</code></pre>
+      </div>
+      <div class="demo__panel is-active" id="tab-event" data-panel="event" role="region" aria-label="Event bus">
+        <h3 class="example-label">Event bus</h3>
+        <pre class="demo__code"><code>import { EventBus } from <span class="tok-str">'@chaeco/htils'</span>
+
+const bus = new EventBus()
+const stop = bus.on(<span class="tok-str">'item:updated'</span>, (id) =&gt; {
+  console.log(id)
+})
+
+bus.emit(<span class="tok-str">'item:updated'</span>, 7)
+stop()</code></pre>
+      </div>
+    </section>
+    <section class="section" id="http">
+      <div class="section__head"><p class="eyebrow">04 / HTTP</p><h2 class="section__title">Writes are not retried by default</h2><p class="section__sub">This is the 0.1.0 behavior. Review callers that depended on retries before upgrading.</p></div>
+      <dl class="module-list retry-list">
+        <div><dt>GET / HEAD / OPTIONS</dt><dd>Retry network errors, timeouts, HTTP 429 and 5xx</dd></div>
+        <div><dt>POST / PATCH / PUT / DELETE</dt><dd>One attempt by default. Opt in only with a replayable body and server-side deduplication</dd></div>
+        <div><dt>Stream bodies</dt><dd>Never replayed, even when retries are enabled</dd></div>
+        <div><dt>Cancellation and timeouts</dt><dd>Cancellation stops requests and backoff; timeout runs per attempt until response headers arrive</dd></div>
+      </dl>
+      <p class="notes"><a href="https://github.com/chaeco/htils/blob/main/README.en.md#http">Read the HTTP contract →</a></p>
+    </section>
+    <section class="cta section" id="install">
+      <div class="cta__box">
+        <p class="eyebrow">05 / Install</p>
+        <h2 class="cta__title">Start from a pinned version</h2>
+        <pre class="cta__cmd"><code>npm install @chaeco/htils@0.1.0</code></pre>
+        <p class="cta__note">Or install from a GitHub tag: <code>github:chaeco/htils#v0.1.0</code></p>
+        <div class="cta__actions">
+          <a class="btn btn--solid" href="https://github.com/chaeco/htils/blob/main/README.en.md">Read the README →</a>
+          <a class="btn btn--ghost" href="https://github.com/chaeco/htils/blob/main/CHANGELOG.md">Changelog</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="footer__inner">
+      <a class="brand" href="#top"><span class="brand__mark" aria-hidden="true">H</span> htils</a>
+      <a href="https://github.com/chaeco">Chaeco</a>
+      <a class="footer__meta" href="https://github.com/chaeco/htils/blob/main/LICENSE">MIT License</a>
+    </div>
+  </footer>
+  <script src="../app.js" defer></script>
+</body>
+</html>

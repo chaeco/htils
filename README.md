@@ -1,581 +1,211 @@
-# htils - 真实项目工具库
+# @chaeco/htils
 
-[![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](https://github.com/chaeco/htils)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg?style=flat&logo=typescript)](https://www.typescriptlang.org/)
-[![Environment](https://img.shields.io/badge/Environment-Isomorphic-brightgreen.svg)](https://github.com/chaeco/htils)
-[![Vitest](https://img.shields.io/badge/Tested%20with-Vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
+面向日常项目的 TypeScript 工具集：数据转换、请求、缓存与浏览器工具。
 
-[English](./README.en.md) · [版本记录](./CHANGELOG.md)
+[![npm](https://img.shields.io/npm/v/@chaeco/htils.svg)](https://www.npmjs.com/package/@chaeco/htils)
+[![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
-> 一个轻量级的 TypeScript 工具库。
+[English](./README.en.md) · [安装](#install) · [快速开始](#quick-start) · [模块](#modules) · [HTTP 请求](#http) · [项目主页](https://chaeco.github.io/htils/) · [版本记录](./CHANGELOG.md)
 
-## ✨ 核心特性
+<details open>
+<summary><strong>架构 · 从公开入口到运行时</strong></summary>
 
-- 🎯 **实用为先** - 所有工具都来自真实项目需求
-- 🪶 **轻量依赖** - 仅依赖 crypto-js 用于加密功能，其他功能零依赖
-- 📦 **模块化** - 按功能分模块，按需导入
-- 🔒 **类型安全** - 完整的 TypeScript 类型支持
-- 🌍 **全能环境** - 完美支持浏览器和 Node.js/SSR 环境，自动处理环境兼容
-- 🚀 **生产就绪** - 经过完整类型检查和测试验证
-- 🔄 **递归处理** - 支持复杂嵌套数据结构的递归转换
+```mermaid
+flowchart LR
+    A["应用"] --> B["@chaeco/htils"]
+    B --> C["数据、缓存、事件、异步"]
+    B --> D["request → Fetch / AbortSignal"]
+    B --> E["DOM、剪贴板、文件与浏览器 API"]
+    B --> F["crypto → crypto-js"]
+```
 
-## 📦 安装
+公共入口打包为一个 CommonJS 文件，并保留 TypeScript 类型及 Node.js ESM 命名导入。模块名便于按职责阅读，不代表子路径入口或无条件按需打包。
+
+</details>
+
+<a id="install"></a>
+## 安装
+
+<details open>
+<summary>npm 与固定版本的 GitHub 安装</summary>
 
 ```bash
-# 从 GitHub 安装（推荐）
+npm install @chaeco/htils@0.1.0
+```
+
+也可直接选发行标签：
+
+```bash
 npm install github:chaeco/htils#v0.1.0
-
-# 或使用 SSH
-npm install git+ssh://git@github.com/chaeco/htils.git#v0.1.0
 ```
 
-**从 0.0.x 升级：** `POST`、`PATCH`、`PUT`、`DELETE` 默认只发送一次。需要重试写操作时，先确认服务端可以安全去重，再显式开启 `retryUnsafeMethods`。流式请求体即使开启也不会重发。详见 [HTTP 请求](#http-请求)。
+请求工具需要 Fetch 和 Abort API（例如 Node.js 18+）。DOM、事件监听、浏览器性能与剪贴板相关操作需要对应的浏览器 API；剪贴板还受安全上下文与浏览器权限限制。crypto-js 是该包唯一的运行时依赖。
 
-## 🚀 快速开始
+</details>
 
-### 模块导入
+<a id="quick-start"></a>
+## 快速开始
 
-```typescript
-// 单个模块导入
-import { string, array, object } from '@chaeco/htils'
+<details open>
+<summary>把 API 的字段转换为应用内的数据结构</summary>
 
-// 或使用完整导入
-import htils from '@chaeco/htils'
+```ts
+import { scformat, array } from '@chaeco/htils'
+
+const rows = scformat.snakeDataToCamel([
+  { user_id: 7, display_name: 'Lin' },
+  { user_id: 9, display_name: 'Wei' },
+])
+
+const byId = array.groupBy(rows, 'userId')
 ```
 
-### 命名转换
+命名转换可处理嵌套数组和对象。对外部请求数据仍应显式验证；键名转换不是验证。
 
-```typescript
-import { scformat } from '@chaeco/htils'
+</details>
 
-// 蛇形转驼峰
-scformat.snakeToCamel('user_name') // 'userName'
-scformat.snakeDataToCamel({ user_name: 'tom', user_age: 20 })
-// { userName: 'tom', userAge: 20 }
+<a id="modules"></a>
+## 完整工具列表
 
-// 驼峰转蛇形
-scformat.camelToSnake('userName') // 'user_name'
-scformat.camelDataToSnake({ userName: 'tom', userAge: 20 })
-// { user_name: 'tom', user_age: 20 }
-```
+<details open>
+<summary>按使用场景找公共出口；点击下方示例了解细节</summary>
 
-### 字符串处理
+| 场景 | 公共出口 | 用途与边界 |
+| --- | --- | --- |
+| 数据处理 | `scformat` · `string` · `array` · `object` · `number` · `date` · `type` · `validate` · `format` · `tree` | 转换对象键名、整理集合、验证和格式化值。 |
+| HTTP 与异步 | `request` · `url` · `promise` · `debounceThrottle` | 封装 Fetch、查询参数、并发、重试和防抖。 |
+| 缓存、事件与存储 | `Cache` · `EventBus` · `eventBus` · `Storage` · `getLocalStorage` · `getSessionStorage` | 使用 TTL/LRU 缓存、事件总线和存储；Node.js 使用进程内存储。 |
+| 浏览器与文件 | `dom` · `cookie` · `TokenManager` · `form` · `FormValidator` · `formRules` · `device` · `clipboard` · `fileHandler` · `file` | DOM、Cookie、剪贴板和需要页面的文件操作只在相应浏览器环境中调用；file 是路径工具。 |
+| 诊断与其他工具 | `Logger` · `logger` · `performance_` · `PerformanceMonitor` · `FPSMonitor` · `crypto` · `sensitive` · `id` · `IncrementalId` · `Snowflake` · `createSnowflake` | 提供日志、浏览器性能指标、编码兼容、显示脱敏与 ID。脱敏不是完整的数据访问控制。 |
 
-```typescript
-import { string } from '@chaeco/htils'
+使用命名导入以便在 Node.js ESM、CommonJS 和 TypeScript 项目之间保持一致。请勿从包的内部路径直接导入实现。
 
-const { capitalize, kebabCase, truncate, isBlank } = string
+</details>
 
-capitalize('hello') // 'Hello'
-kebabCase('helloWorld') // 'hello-world'
-truncate('hello world', 5) // 'he...'
-isBlank('  ') // true
-```
+<a id="http"></a>
+## HTTP 请求
 
-### 数组处理
+<details open>
+<summary>重试、取消与从 0.0.x 升级</summary>
 
-```typescript
-import { array } from '@chaeco/htils'
+| 情况 | 行为 |
+| --- | --- |
+| `GET` / `HEAD` / `OPTIONS` | 只在网络错误、超时、429 或 5xx 时自动重试。 |
+| `POST` / `PATCH` / `PUT` / `DELETE` | 默认只发送一次。需要重试时必须明确开启 `retryUnsafeMethods: true`，并由调用方确认服务端可幂等处理或去重，请求体可重放。 |
+| 流式请求体 | 即使显式开启也不会被重放。 |
+| `AbortSignal` | 取消同时中止请求和退避等待，并且不触发重试。 |
+| `timeout` / `maxRetries` | 超时按单次尝试计，到响应头到达为止（不含读取响应体）。默认最多重试 3 次，不包括首次尝试。 |
 
-const { unique, flatten, chunk, groupBy } = array
-
-unique([1, 2, 2, 3]) // [1, 2, 3]
-flatten([[1, 2], [3, [4, 5]]]) // [1, 2, 3, 4, 5]
-chunk([1, 2, 3, 4, 5], 2) // [[1, 2], [3, 4], [5]]
-groupBy([{type: 'a', val: 1}, {type: 'b', val: 2}], 'type')
-// { a: [...], b: [...] }
-```
-
-### 对象处理
-
-```typescript
-import { object } from '@chaeco/htils'
-
-const { deepClone, merge, pick, omit } = object
-
-deepClone({ a: { b: 1 } }) // { a: { b: 1 } }
-merge({ a: 1 }, { b: 2 }) // { a: 1, b: 2 }
-pick({ a: 1, b: 2, c: 3 }, ['a', 'b']) // { a: 1, b: 2 }
-omit({ a: 1, b: 2, c: 3 }, ['c']) // { a: 1, b: 2 }
-```
-
-### 加密/哈希
-
-```typescript
-import { crypto } from '@chaeco/htils'
-
-// MD5
-crypto.md5('hello') // '5d41402abc4b2a76b9719d911017c592'
-
-// SHA256
-crypto.sha256('hello') // '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
-
-// Base64
-crypto.base64Encode('hello') // 'aGVsbG8='
-crypto.base64Decode('aGVsbG8=') // 'hello'
-
-// AES 加密
-const encrypted = crypto.aesEncrypt('secret', 'password')
-const decrypted = crypto.aesDecrypt(encrypted, 'password') // 'secret'
-```
-
-### 文件处理
-
-```typescript
-import { fileHandler } from '@chaeco/htils'
-
-// 文件信息
-const info = fileHandler.getFileInfo(file)
-
-// 文件验证
-fileHandler.validateFileType(file, ['image/jpeg', 'image/png'])
-
-// 读取文件
-const text = await fileHandler.readFileAsText(file)
-
-// 图片压缩
-const compressed = await fileHandler.compressImage(file, 0.8, 1920, 1080)
-
-// OSS ETag 计算
-const etag = await fileHandler.calculateOSSETag(file)
-// 带进度回调
-const etagWithProgress = await fileHandler.calculateOSSETag(
-  file,
-  5 * 1024 * 1024, // 5MB 分块
-  (progress, current, total) => {
-    console.log(`${progress.toFixed(2)}% (${current}/${total})`)
-  }
-)
-
-// 文件下载
-fileHandler.downloadJSON('data.json', { key: 'value' })
-fileHandler.downloadText('notes.txt', 'Hello World')
-```
-
-### 表单验证
-
-```typescript
-import { FormValidator, formRules } from '@chaeco/htils'
-
-const validator = new FormValidator()
-
-validator.register('email', {
-  value: '',
-  rules: [
-    { required: true, message: '邮箱为必填项' },
-    formRules.email
-  ]
-})
-
-validator.setValue('email', 'user@example.com')
-const result = validator.validateAll()
-```
-
-### DOM 操作
-
-```typescript
-import { dom } from '@chaeco/htils'
-
-const el = dom.querySelector('.button')
-dom.addClass(el, 'active')
-dom.css(el, { color: 'red' })
-dom.on(el, 'click', () => console.log('clicked'))
-```
-
-### 性能监控
-
-```typescript
-import { PerformanceMonitor } from '@chaeco/htils'
-
-const monitor = new PerformanceMonitor()
-const metrics = monitor.getMetrics()
-console.log('FCP:', metrics.fcp) // First Contentful Paint
-console.log('LCP:', metrics.lcp) // Largest Contentful Paint
-```
-
-## 📊 完整工具列表
-
-### 数据处理
-
-- ✅ **string** - 字符串处理（9 个函数）
-  - capitalize, kebabCase, isEmpty, isBlank,
-    truncate, replaceOnce, includes, toUpper, toLower,
-    toTitleCase, repeat
-
-- ✅ **array** - 数组操作（17 个函数）
-  - unique, flatten, chunk, groupBy, find, findIndex,
-    includes, indexOf, first, last, compact, remove,
-    difference, concat, reverse, sample, isEmpty
-
-- ✅ **object** - 对象处理（14 个函数）
-  - deepClone, merge, pick, omit, isEmpty, keys, values,
-    entries, assign, extend, get, set, delete, has
-
-- ✅ **number** - 数字工具（15 个函数）
-  - round, ceil, floor, clamp, inRange, percentage, average,
-    sum, randomBetween, random, formatWithCommas, byteToKB,
-    byteToMB, byteToGB, abs
-
-- ✅ **date** - 日期处理（12 个函数）
-  - format, parse, add, subtract, diff, getStartOf, getEndOf,
-    isToday, isYesterday, isTomorrow, daysInMonth, isLeapYear
-
-- ✅ **validate** - 数据验证（12 个函数）
-  - isEmail, isMobilePhone, isIdCard, isUrl, isIPAddress,
-    isPostalCode, isCreditCard, isStrongPassword, isUsername,
-    isHexColor, isChinese, isEnglish
-
-- ✅ **format** - 数据格式化（8 个函数）
-  - currency, percentage, fileSize, phone, idCard, creditCard,
-    json, xml
-
-### 异步处理
-
-- ✅ **promise** - Promise 工具（9 个函数）
-  - sleep, timeout, retry, series, parallel, concurrency, poll,
-    cancellable, promisify
-
-- ✅ **debounceThrottle** - 防抖节流（3 个函数）
-  - debounce, throttle, cooldown
-
-### 浏览器相关
-
-- ✅ **dom** - DOM 操作（20+ 个函数）
-  - querySelector, addClass, removeClass, toggleClass, css,
-    getOffset, getSize, scrollToTop, isInViewport, on, off,
-    delegate, ready, trigger
-
-- ✅ **cookie** - Cookie 管理（4 个函数 + TokenManager 类）
-  - setCookie, getCookie, removeCookie, getAllCookies,
-    TokenManager
-
-- ✅ **storage** - 存储封装（6 个函数）
-  - localStorage_, sessionStorage_ 对象，
-    自动序列化/反序列化
-
-- ✅ **form** - 表单验证（FormValidator 类 + formRules）
-  - register, setValue, validate, validateAll, getValues,
-    setValues, reset
-
-- ✅ **fileHandler** - 文件处理（20+ 个函数）
-  - getFileInfo, validateFileType, validateFileSize,
-    readFileAsText, readFileAsDataURL, compressImage,
-    getImageDimensions, downloadJSON, downloadText,
-    downloadCSV, selectFile, uploadFiles, base64ToBlob,
-    base64ToFile, sliceFile, calculateOSSETag, calculateETag,
-    validateETag
-
-### 网络请求
-
-- ✅ **request** - HTTP 请求（5 个函数）
-  - fetch, fetchWithRetry, post, get, withInterceptor
-
-- ✅ **crypto** - 加密哈希（40+ 个函数）
-  - md5, sha1, sha256, sha512, hmac, aesEncrypt, aesDecrypt,
-    desEncrypt, desDecrypt, base64Encode, base64Decode,
-    md5FromArrayBuffer, sha256FromArrayBuffer,
-    sha512FromArrayBuffer, encryptObject, decryptObject,
-    pbkdf2
-
-### 监控调试
-
-- ✅ **performance** - 性能监控（PerformanceMonitor 类 +
-  工具函数）
-  - getMetrics, getPageLoadTime, mark, measure, getMemoryInfo,
-    measureTime, FPSMonitor, getNetworkInfo
-
-- ✅ **logger** - 日志记录（Logger 类 + logger 对象）
-  - info, debug, warn, error, 日志分级、时间戳、回调
-
-### 数据管理
-
-- ✅ **cache** - 缓存管理（Cache 类）
-  - set, get, has, delete, clear, 支持 TTL 和 LRU
-
-- ✅ **eventBus** - 事件总线（eventBus 对象）
-  - on, once, off, emit, clear
-
-- ✅ **sensitive** - 敏感信息脱敏（10 个函数）
-  - maskMobilePhone, maskEmail, maskIdCard, maskCreditCard,
-    maskName, maskAddress, maskBankCard, maskPassword,
-    maskSocialSecurityNumber, maskCustom
-
-### 其他工具
-
-- ✅ **url** - URL 处理（8 个函数）
-  - parse, stringify, getParams, setParams, removeParams,
-    isAbsoluteUrl, resolveUrl, getBaseUrl
-
-- ✅ **type** - 类型判断（20+ 个函数）
-  - isString, isNumber, isBoolean, isArray, isObject,
-    isFunction, isDate, isRegExp, isNull, isUndefined,
-    isNaN, isFinite, isInteger, isEmpty, isPromise
-
-- ✅ **file** - 文件路径工具（6 个函数）
-  - getExtension, removeExtension, getFileName, getFilePath,
-    joinPath, normalizePath
-
-### 设备相关 (新增)
-
-- ✅ **device** - 设备检测（40+ 个函数）
-  - isMobile, isTablet, isDesktop, isIOS, isAndroid, isWeChat,
-    isQQ, isMiniProgram, getBrowserName, getOSName,
-    getScreenInfo, isTouchDevice, isRetina, isOnline,
-    getBrowserVersion, getOSVersion
-
-- ✅ **clipboard** - 剪贴板操作（14 个函数）
-  - copy, paste, copyHTML, copyImage, pasteImage, onPaste,
-    onCopy, interceptCopy
-
-- ✅ **tree** - 树数据处理（15 个函数）
-  - listToTree, treeToList, findNode, findPath, filterTree,
-    mapTree, getTreeDepth, getLeafNodes
-
-- ✅ **id** - ID 生成器（21 个函数）
-  - uuid, nanoid, snowflake, objectId, ulid, randomString,
-    hashId, IncrementalId, isUuid, isObjectId
-
-## 🎯 使用场景
-
-### 前端应用
-
-- 表单验证和提交
-- 用户认证和 Token 管理
-- 文件上传和图片压缩
-- DOM 操作和事件处理
-- 性能监控和优化
-- 设备检测和兼容性处理
-
-### API 和数据处理
-
-- API 数据转换和格式化
-- 复杂数据结构处理（树形、扁平化转换）
-- 数据验证和清洗
-- 敏感信息脱敏
-
-### HTTP 请求
-
-请求会尊重传入的 `AbortSignal`；主动取消不会被重试，包括重试间的等待时间。超时针对单次请求直到收到响应头。默认仅重试 `GET`、`HEAD`、`OPTIONS` 的网络错误、超时、429 与 5xx。其他方法必须显式指定 `retryUnsafeMethods: true`，并由调用方保证幂等性（例如服务端支持幂等键）。流式请求体不会被重放。
-
-- API 请求封装
-- 请求重试和超时控制
-- 错误处理
-- 请求拦截和响应处理
-
-### 性能优化
-
-- 防抖节流
-- 缓存管理
-- 懒加载
-- 性能监控
-- FPS 监控
-
-## 💡 设计理念
-
-### 精简原则
-
-本工具库遵循以下精简原则：
-
-✅ **保留条件**：
-
-- 在真实项目中常用
-- 没有完美的原生替代方案
-- 确实增加了开发效率
-- 避免过度设计
-
-❌ **移除条件**：
-
-- JavaScript 原生已支持
-- 使用频率很低
-- 可轻松用其他函数替代
-- 属于"为了创建而创建"的函数
-
-### 版本说明
-
-当前版本共包含 **28 个模块**，覆盖数据处理、异步、浏览器、网络、监控、数据管理等领域。
-
-核心模块（string / array / number / promise）遵循精简原则，砍掉冗余函数后占比 25%–40%：
-
-| 模块   | 精简前 | 精简后 | 精简比例 |
-| ------ | ------ | ------ | -------- |
-| string | 18     | 11     | 39%      |
-| array  | 25     | 17     | 32%      |
-| number | 20     | 15     | 25%      |
-| promise| 15     | 9      | 40%      |
-
-后续版本在此精简内核之上按需扩展了 DOM、设备检测、文件处理、加密、ID 生成等模块。
-
-## 🔧 高级用法
-
-### 防抖和节流
-
-```typescript
-import { debounceThrottle } from '@chaeco/htils'
-
-const { debounce, throttle } = debounceThrottle
-
-// 防抖 - 延迟执行
-const debouncedSearch = debounce((query) => {
-  console.log('搜索:', query)
-}, 500)
-
-input.addEventListener('input', (e) => {
-  debouncedSearch(e.target.value)
-})
-
-// 节流 - 定时执行
-const throttledScroll = throttle(() => {
-  console.log('滚动')
-}, 1000)
-
-window.addEventListener('scroll', throttledScroll)
-```
-
-### Promise 并发控制
-
-```typescript
-import { promise } from '@chaeco/htils'
-
-const { concurrency } = promise
-
-const urls = ['url1', 'url2', 'url3', 'url4', 'url5']
-const results = await concurrency(
-  urls.map(url => () => fetch(url)),
-  2 // 同时最多 2 个请求
-)
-```
-
-### 带重试的网络请求
-
-```typescript
+```ts
 import { request } from '@chaeco/htils'
 
+const controller = new AbortController()
 const response = await request.fetchWithRetry(
-  'https://api.example.com/data',
-  {
-    method: 'POST',
-    body: JSON.stringify({ key: 'value' }),
-    maxRetries: 3,
-    delay: 1000,
-    backoff: true,
-    timeout: 30000
-  }
+  '/api/items',
+  { signal: controller.signal, maxRetries: 2 },
 )
+if (!response.ok) throw new Error(`HTTP ${response.status}`)
+const items = await response.json()
 ```
 
-### LRU 缓存
+`fetchWithRetry` 返回最终 `Response`，需检查状态；网络错误耗尽重试后抛出。需要基地址、拦截和响应体解析时，使用 `new request.HttpClient(baseUrl)`。其非成功响应会抛错。
 
-```typescript
+</details>
+
+<a id="examples"></a>
+## 实用示例
+
+<details>
+<summary>TTL / LRU 缓存</summary>
+
+```ts
 import { Cache } from '@chaeco/htils'
 
-const cache = new Cache({
-  ttl: 5 * 60 * 1000, // 5分钟过期
-  maxSize: 100, // 最多 100 条记录
-  onEvict: (key, value) => {
-    console.log(`缓存被驱逐: ${key}`)
-  }
-})
-
-cache.set('user:1', userData, 10 * 60 * 1000)
-const data = cache.get('user:1')
+const cache = new Cache({ ttl: 60_000, maxSize: 100 })
+cache.set('item:7', { label: 'Notebook' })
+const item = cache.get('item:7')
 ```
 
-### 事件总线
+`get` 未命中时返回 null；缓存被删除或清空后，已失效的异步加载不会把旧值写回。
 
-```typescript
-import { eventBus } from '@chaeco/htils'
+</details>
 
-// 订阅
-eventBus.on('user:login', (data) => {
-  console.log('用户登录:', data)
+<details>
+<summary>事件订阅与取消</summary>
+
+```ts
+import { EventBus } from '@chaeco/htils'
+
+const bus = new EventBus()
+const stop = bus.on('item:updated', (id) => {
+  console.log(id)
 })
 
-// 发布
-eventBus.emit('user:login', { userId: 123, name: 'John' })
-
-// 一次性监听
-eventBus.once('app:init', () => {
-  console.log('应用初始化完成')
-})
+bus.emit('item:updated', 7)
+stop()
 ```
 
-### 树形数据转换
+`on` 和 `once` 返回取消订阅函数；一次性订阅在调用前移除，嵌套发布不会重复触发。
 
-```typescript
+</details>
+
+<details>
+<summary>从扁平列表构建树</summary>
+
+```ts
 import { tree } from '@chaeco/htils'
 
-// 列表转树
-const flatList = [
+const nodes = tree.listToTree([
   { id: 1, parentId: null, name: 'root' },
-  { id: 2, parentId: 1, name: 'child1' },
-  { id: 3, parentId: 1, name: 'child2' }
-]
+  { id: 2, parentId: 1, name: 'leaf' },
+])
 
-const treeData = tree.listToTree(flatList)
-
-// 树转列表
-const flatAgain = tree.treeToList(treeData)
-
-// 查找节点
-const node = tree.findNode(treeData, n => n.id === 2)
-
-// 获取节点路径
-const path = tree.findPath(treeData, n => n.id === 3)
-
-// 树深度
-const depth = tree.getTreeDepth(treeData)
+const path = tree.findPath(nodes, (node) => node.id === 2)
 ```
 
-### 设备检测
+</details>
 
-```typescript
-import { device } from '@chaeco/htils'
+<details>
+<summary>防抖、并发与浏览器文件读取</summary>
 
-if (device.isMobile()) {
-  console.log('在移动设备上')
-}
+```ts
+import { debounceThrottle, fileHandler, promise } from '@chaeco/htils'
 
-if (device.isWeChat()) {
-  console.log('在微信中打开')
-}
+const refresh = debounceThrottle.debounce(() => console.log('refresh'), 250)
+refresh()
+await promise.sleep(300)
 
-console.log('浏览器:', device.getBrowserName())
-console.log('操作系统:', device.getOSName())
-console.log('屏幕信息:', device.getScreenInfo())
+// 仅在有浏览器 File 的调用点使用：
+const readText = (file: File) => fileHandler.readFileAsText(file)
 ```
 
-### ID 生成
+`promise.concurrency` 的结果按输入顺序返回；剪贴板、DOM 和文件读取请按实际 API 处理调用失败。
 
-```typescript
-import { id, Snowflake, createSnowflake } from '@chaeco/htils'
+</details>
 
-// UUID
-const uuid = id.uuid()
+<details>
+<summary>文件名、显示脱敏与 ID</summary>
 
-// 纳秒 ID
-const nanoid = id.nanoid()
+```ts
+import { file, sensitive, createSnowflake } from '@chaeco/htils'
 
-// 标准雪花 ID (64位 BigInt 实现)
-const snowflakeId = id.snowflake() // 默认使用 workerId 0
-
-// 创建自定义 workerId 的雪花 ID 生成器
-const generator = createSnowflake(1)
-const sid = generator.nextId()
-
-// 使用 Snowflake 类
-const snowflake = new Snowflake(2)
-const sid2 = snowflake.nextId()
-
-// 增量 ID
-const incrementalId = new id.IncrementalId()
-console.log(incrementalId.next()) // 00001
-console.log(incrementalId.next()) // 00002
+const extension = file.getExtension('receipt.pdf')
+const label = sensitive.maskEmail('example@example.com')
+const ids = createSnowflake(1)
+const nextId = ids.nextId()
 ```
 
+多个工作进程使用 Snowflake 时，按部署分配唯一节点 ID；需要字符串时显式转换。兼容性散列和编码不是密码保护，不用它替代认证或密钥管理。
+
+</details>
+
+<a id="development"></a>
 ## 开发与发布核对
 
-```sh
+<details>
+<summary>检查类型、测试、发行元数据与打包入口</summary>
+
+```bash
 npm ci
 npm run type-check
 npm test -- --run
@@ -584,12 +214,10 @@ npm run check:release
 npm run check:package
 ```
 
-`check:package` 实际打包并从临时消费者导入 CommonJS 与 ESM 入口，不访问外部 HTTP 服务。发布标签的格式为 `vX.Y.Z`；标签工作流会核对锁文件、版本记录、包入口，再尝试发布到 npm。
+打包测试会用真实 tarball 验证 CommonJS 及 Node.js ESM。更多发行信息见版本记录。
 
-## 📝 许可证
+</details>
 
-MIT
+## 许可证
 
----
-
-**真实项目，真实需求，真实工具！** 🚀
+[MIT](./LICENSE) · [Chaeco](https://github.com/chaeco)
